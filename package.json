@@ -1,0 +1,198 @@
+{
+  "name": "@glowplatform/kit",
+  "version": "0.9.0",
+  "description": "Glow Kit: the host-agnostic, Gadget-compatible App runtime for Glow Platform",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22 <27"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/victoriagarland-design/glowplatform-kit.git"
+  },
+  "exports": {
+    "./tsconfig.compat.json": "./tsconfig.compat.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./app": {
+      "types": "./dist/app/index.d.ts",
+      "import": "./dist/app/index.js"
+    },
+    "./health": {
+      "types": "./dist/health/index.d.ts",
+      "import": "./dist/health/index.js"
+    },
+    "./compress": {
+      "types": "./dist/compress/index.d.ts",
+      "import": "./dist/compress/index.js"
+    },
+    "./mount": {
+      "types": "./dist/mount/index.d.ts",
+      "import": "./dist/mount/index.js"
+    },
+    "./files": {
+      "types": "./dist/files/index.d.ts",
+      "import": "./dist/files/index.js"
+    },
+    "./portability": {
+      "types": "./dist/portability/index.d.ts",
+      "import": "./dist/portability/index.js"
+    },
+    "./codegen": {
+      "types": "./dist/codegen/index.d.ts",
+      "import": "./dist/codegen/index.js"
+    },
+    "./compat": {
+      "types": "./dist/compat/index.d.ts",
+      "import": "./dist/compat/index.js"
+    },
+    "./compat/client": {
+      "types": "./dist/compat/client/index.d.ts",
+      "import": "./dist/compat/client/index.js"
+    },
+    "./compat/gadget-server": {
+      "types": "./dist/compat/gadget-server/index.d.ts",
+      "import": "./dist/compat/gadget-server/index.js"
+    },
+    "./tenancy": {
+      "types": "./dist/tenancy/index.d.ts",
+      "import": "./dist/tenancy/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "import": "./dist/auth/index.js"
+    },
+    "./jobs": {
+      "types": "./dist/jobs/index.d.ts",
+      "import": "./dist/jobs/index.js"
+    },
+    "./webhooks": {
+      "types": "./dist/webhooks/index.d.ts",
+      "import": "./dist/webhooks/index.js"
+    },
+    "./gdpr": {
+      "types": "./dist/gdpr/index.d.ts",
+      "import": "./dist/gdpr/index.js"
+    },
+    "./intel-export": {
+      "types": "./dist/intel-export/index.d.ts",
+      "import": "./dist/intel-export/index.js"
+    },
+    "./billing": {
+      "types": "./dist/billing/index.d.ts",
+      "import": "./dist/billing/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime/bundle.d.ts",
+      "import": "./dist/runtime/bundle.js"
+    },
+    "./handover": {
+      "types": "./dist/handover/index.d.ts",
+      "import": "./dist/handover/index.js"
+    },
+    "./export": {
+      "types": "./dist/export/index.d.ts",
+      "import": "./dist/export/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync/index.d.ts",
+      "import": "./dist/sync/index.js"
+    },
+    "./report": {
+      "types": "./dist/report/index.d.ts",
+      "import": "./dist/report/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas/index.d.ts",
+      "import": "./dist/schemas/index.js"
+    },
+    "./package.json": "./package.json",
+    "./template": {
+      "types": "./dist/template/index.d.ts",
+      "import": "./dist/template/index.js"
+    }
+  },
+  "bin": {
+    "glow-kit": "dist/cli/bin.js"
+  },
+  "files": [
+    "tsconfig.compat.json",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli/bin.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p examples/react-admin/tsconfig.json --noEmit",
+    "lint": "npm run build && node dist/cli/bin.js check-portability examples/hello && node dist/cli/bin.js check-portability examples/webhooks",
+    "test": "npm run build && vitest run",
+    "test:react18": "bash scripts/test-react18.sh",
+    "record:golden": "node scripts/record-golden/record.ts",
+    "prepack": "npm run build",
+    "export:public": "node scripts/public-export/export.ts",
+    "mirror:public": "node scripts/public-export/mirror.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^10.1.11",
+    "@shopify/shopify-api": "15.1.1",
+    "@types/pg": "^8.23.1",
+    "cron-parser": "^5.10.6",
+    "drizzle-orm": "0.45.4",
+    "esbuild": "0.28.2",
+    "fastify": "^5.12.8",
+    "graphql": "16.14.2",
+    "pg": "^8.23.1",
+    "pg-boss": "12.38.2",
+    "pg-connection-string": "^2.14.1",
+    "pino": "^10.4.0",
+    "smol-toml": "1.9.1",
+    "undici": "^7.30.2"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "react-hook-form": ">=7.48.0 <8",
+    "@sentry/node": ">=10.57.0 <12"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-hook-form": {
+      "optional": true
+    },
+    "@sentry/node": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@sentry/node": "10.78.0",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "0.31.11",
+    "jsdom": "^31.0.1",
+    "playwright-core": "1.57.0",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "react-hook-form": "^7.92.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

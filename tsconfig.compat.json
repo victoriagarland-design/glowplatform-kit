@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "paths": {
+      "gadget-server": ["./dist/compat/gadget-server/index"],
+      "gadget-server/shopify": ["./dist/compat/gadget-server/index"]
+    }
+  }
+}

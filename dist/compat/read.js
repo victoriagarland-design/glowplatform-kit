@@ -408,7 +408,10 @@ function decodeCursor(raw, mode) {
         const m = /^arrayconnection:(\d+)$/.exec(text);
         if (!m)
             throw fail();
-        return { kind: "offset", n: Number(m[1]) };
+        const n = Number(m[1]);
+        if (!Number.isSafeInteger(n))
+            throw fail();
+        return { kind: "offset", n };
     }
     try {
         const v = JSON.parse(text);
@@ -466,7 +469,7 @@ export async function findMany(ctx, model, args = {}) {
         if (before)
             where.push(`${a}."id" ${desc ? ">" : "<"} ${c.sql.p(before.id)}`);
         const dir = desc !== backwards ? "desc" : "asc";
-        const text = `select ${cols} from ${q(model.table)} ${a} where ${where.join(" and ")} order by ${a}."id" ${dir} limit ${limit + 1}`;
+        const text = `select ${cols} from ${q(model.table)} ${a} where ${where.join(" and ")} order by ${a}."id" ${dir} limit ${c.sql.p(limit + 1)}`;
         const res = await ctx.runner.query(text, c.sql.params);
         more = res.rows.length > limit;
         rows = res.rows.slice(0, limit);
@@ -490,7 +493,7 @@ export async function findMany(ctx, model, args = {}) {
             more = false;
         }
         const take = backwards ? end - start : Math.min(limit + 1, end - start);
-        const text = `select ${cols} from ${q(model.table)} ${a} where ${where.join(" and ")} order by ${orderSql} offset ${start} limit ${Math.max(0, take)}`;
+        const text = `select ${cols} from ${q(model.table)} ${a} where ${where.join(" and ")} order by ${orderSql} offset ${c.sql.p(start)} limit ${c.sql.p(Math.max(0, take))}`;
         const res = await ctx.runner.query(text, c.sql.params);
         rows = res.rows;
         if (!backwards) {

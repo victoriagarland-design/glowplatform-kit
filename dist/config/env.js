@@ -12,6 +12,7 @@ export const CORE_ENV = {
     LOG_LEVEL: "pino level (default info).",
     GLOW_ENV: "Which environment this is: production, dev or preview (unset: not declared). A production service that also sets JOBS_SCHEDULES=off reports /health scheduleFreshness as failing.",
     GLOW_APP_URL: "The App's public base URL; `currentAppUrl` in action and route contexts (unset: undefined).",
+    GLOW_DEV_ENVIRONMENT: "Set by the Platform in a Dev Environment: its env id. `glow-kit seed` runs only where it is set, and the webhook doors mount only the HTTPS door.",
     GLOW_APP_ID: "The App's Platform id (3 to 20 lower-case letters or digits, starting with a letter). The start-up webhook topic check requires the delivery topic to be <Platform id>-shopify-<suffix>; unset, it reads the id from the Cloud Run service name a-<id> (K_SERVICE), and with neither it skips the check.",
 };
 export const DEFAULT_RELEASE = "dev";
@@ -25,6 +26,17 @@ export function glowEnvOf(env) {
         return undefined;
     if (!GLOW_ENVS.includes(raw))
         throw new Error(`GLOW_ENV=${JSON.stringify(raw)} is not one of ${GLOW_ENVS.join(", ")}`);
+    return raw;
+}
+const DEV_ENVIRONMENT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
+export function devEnvironmentOf(env) {
+    const raw = env.GLOW_DEV_ENVIRONMENT?.trim();
+    if (!raw)
+        return undefined;
+    if (!DEV_ENVIRONMENT_ID.test(raw))
+        throw new Error(`GLOW_DEV_ENVIRONMENT=${JSON.stringify(raw)} is not a Dev Environment id (lower-case letters, digits and dashes)`);
+    if (glowEnvOf(env) === "production")
+        throw new Error("GLOW_DEV_ENVIRONMENT is set beside GLOW_ENV=production: a Dev Environment never runs as production");
     return raw;
 }
 export function missingEnv(env, names) {

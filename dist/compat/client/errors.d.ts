@@ -5,7 +5,16 @@
  * Symbol.for, so server and browser code agree without importing each other.
  */
 export declare const QUOTED_VALUES: symbol;
-/** Copy `from`'s QUOTED_VALUES onto `to` (when it has any) and return `to`. */
+/**
+ * Marks an error, or a failure body, whose message is the database's own text (glow-kit#308): a statement Postgres
+ * refused for a reason the Kit does not map. Non-enumerable, so it never travels; it rides with QUOTED_VALUES across
+ * the in-process api, so an action that lets such an error escape, or a Shop's background job that fails on one,
+ * is still recognised where the reply is made for the browser (asBrowserError, the Shop job runner).
+ */
+export declare const DATABASE_TEXT: symbol;
+/** Whether `value` carries DATABASE_TEXT. */
+export declare function isDatabaseText(value: unknown): boolean;
+/** Copy `from`'s QUOTED_VALUES (when it has any) and its DATABASE_TEXT mark onto `to`, and return `to`. */
 export declare function carryQuotedValues<T>(from: unknown, to: T): T;
 /** One error as it travels on the wire (`/_kit/rpc`) and as `graphQLErrors[i]` exposes it. */
 export interface WireError {

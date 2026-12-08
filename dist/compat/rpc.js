@@ -1,9 +1,10 @@
 import { serverTiming, startTiming, timed } from "../app/server-timing.js";
 import { BROWSER_ENQUEUE_MAX_RETRIES, JOB_RESULT_MAX_WAIT_MS, RPC_PATH } from "./client/wire.js";
-import { asKitError, errors, KitApiError } from "./errors.js";
+import { asBrowserError, errors, KitApiError } from "./errors.js";
 import { capture, reportingOn } from "../report/reporter.js";
 const OPS = new Set(["findMany", "findOne", "findFirst", "action", "bulkAction", "globalAction", "directUploadToken", "enqueue", "jobResult"]);
 export const JOB_POLL_MS = 250;
+export const SHOP_QUEUED_JOBS_MAX = 20;
 function jobNotFound() {
     return new KitApiError(404, {
         errors: [{ message: "GGT_RECORD_NOT_FOUND: Record Not Found Error: no background action with that id", extensions: { statusCode: 404, code: "GGT_RECORD_NOT_FOUND", fromSandbox: false } }],
@@ -56,7 +57,7 @@ export function mountRpc(fastify, engine, resolveShop, options = {}) {
                     throw errors.badRequest(`rpc ${body.op}: this App has no background jobs`);
                 let data;
                 try {
-                    data = body.op === "enqueue" ? await enqueue(engine, jobs, body, principal.shopId) : await jobResult(jobs, body, principal.shopId, reply);
+                    data = body.op === "enqueue" ? await enqueue(engine, jobs, body, principal.shopId) : await jobResult(engine.options.runner, jobs, body, principal.shopId, reply);
                 }
                 catch (error) {
                     if (error instanceof KitApiError)
@@ -72,7 +73,7 @@ export function mountRpc(fastify, engine, resolveShop, options = {}) {
             return reply.code(200).header("cache-control", "no-store").send(result);
         }
         catch (error) {
-            const e = asKitError(error);
+            const e = asBrowserError(error);
             if (e.status >= 500) {
                 request.log.error({ err: error }, "compat rpc failed");
                 if (reportingOn())
@@ -94,19 +95,29 @@ function rpcName(body) {
 }
 async function enqueue(engine, jobs, body, shopId) {
     engine.checkGlobalAction(body.action, { kind: "shop", shopId });
-    const { id } = await jobs.enqueue(shopId, body.action, body.params ?? {}, body.options ?? {});
+    await jobs.prepare(shopId, body.action);
+    const runner = engine.options.runner;
+    const { id } = await runner.forShop(shopId, () => runner.transaction(async () => {
+        await runner.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`glow-kit:browser-jobs:${shopId}`]);
+        if ((await jobs.queued(shopId, SHOP_QUEUED_JOBS_MAX, runner)) >= SHOP_QUEUED_JOBS_MAX)
+            throw tooManyQueued();
+        return jobs.enqueue(shopId, body.action, body.params ?? {}, body.options ?? {}, runner);
+    }));
     void Promise.resolve(jobs.kick()).catch(() => { });
     return { id };
 }
 const STATUS = { created: "queued", retry: "queued", active: "running", completed: "succeeded", failed: "failed", cancelled: "failed" };
-async function jobResult(jobs, body, shopId, reply) {
+function tooManyQueued() {
+    return errors.shopBusy(`this Shop already has ${SHOP_QUEUED_JOBS_MAX} background actions waiting to run; try again once some have finished`);
+}
+async function jobResult(runner, jobs, body, shopId, reply) {
     const deadline = Date.now() + Math.min(body.waitMs ?? 0, JOB_RESULT_MAX_WAIT_MS);
     let gone = false;
     const onClose = () => void (gone = true);
     reply.raw.once("close", onClose);
     try {
         for (;;) {
-            const job = await jobs.read(shopId, body.id);
+            const job = await runner.forShop(shopId, () => jobs.read(shopId, body.id, runner));
             if (!job)
                 throw jobNotFound();
             const status = STATUS[job.state] ?? "queued";

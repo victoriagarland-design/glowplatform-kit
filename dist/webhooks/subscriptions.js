@@ -62,12 +62,20 @@ function normalHost(host) {
 function isGadgetAppHost(host) {
     return host.endsWith(".gadget.app") && host.length > ".gadget.app".length;
 }
-export function shopSubscriptionUri(resolved, env, appId, appUrl) {
-    const d = deliveryFor(resolved, env, appId);
-    if (d.kind === "pubsub")
-        return d.uri;
-    if (!appUrl)
-        throw new Error(`ensureShopSubscriptions: the ${env} environment delivers to the HTTPS door, so appUrl (SHOPIFY_APP_URL) is required`);
+export function shopSubscriptionUri(resolved, env, appId, appUrl, devEnvironment = false) {
+    if (devEnvironment) {
+        if (!resolved.doors.includes("https"))
+            throw new Error(`ensureShopSubscriptions: a Dev Environment takes webhooks over HTTPS, but webhooks.doors does not list "https"`);
+        if (!appUrl)
+            throw new Error(`ensureShopSubscriptions: a Dev Environment takes webhooks at its own host, so appUrl (SHOPIFY_APP_URL) is required`);
+    }
+    else {
+        const d = deliveryFor(resolved, env, appId);
+        if (d.kind === "pubsub")
+            return d.uri;
+        if (!appUrl)
+            throw new Error(`ensureShopSubscriptions: the ${env} environment delivers to the HTTPS door, so appUrl (SHOPIFY_APP_URL) is required`);
+    }
     const base = new URL(appUrl);
     if (base.protocol !== "https:")
         throw new Error(`ensureShopSubscriptions: appUrl must be https, got ${base.protocol}`);
@@ -79,8 +87,8 @@ export async function ensureShopSubscriptions(shop, options) {
         throw new Error(`ensureShopSubscriptions: the App ${app.id} declares no webhooks`);
     const resolved = resolveWebhooks(app.webhooks, { appId: app.id });
     const registry = webhookRegistry(resolved);
-    const target = registry.shopTopics.length ? shopSubscriptionUri(resolved, environment, app.id, options.appUrl) : null;
-    const configTarget = resolved.delivery.get(environment);
+    const target = registry.shopTopics.length ? shopSubscriptionUri(resolved, environment, app.id, options.appUrl, options.devEnvironment === true) : null;
+    const configTarget = options.devEnvironment ? { kind: "https" } : resolved.delivery.get(environment);
     const ownUris = new Set();
     if (configTarget?.kind === "pubsub")
         ownUris.add(configTarget.uri);

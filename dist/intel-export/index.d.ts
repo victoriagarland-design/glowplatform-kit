@@ -1,6 +1,17 @@
 import type { KitApi, KitContext, KitModule } from "../app/types.js";
 /** The env var holding the key Glow Intel sends. One per App (Glow Intel keeps one key per App). */
-export declare const INTEL_KEY_ENV = "GLOW_INTEL_API_KEY";
+export declare const INTEL_KEY_ENV = "INTEL_API_KEY";
+/**
+ * The name the key had before glow-kit#295, read only when INTEL_API_KEY is unset or blank. `GLOW_` is the
+ * Platform's prefix: an App's own secret may not use it (glow-platform#2001), so the Apps move to INTEL_API_KEY
+ * and a later minor drops this fallback.
+ */
+export declare const INTEL_KEY_ENV_OLD = "GLOW_INTEL_API_KEY";
+/** The configured key, trimmed, and the name it came from: INTEL_API_KEY when it is set, else the old name. */
+export declare function intelKey(env: Record<string, string | undefined>): {
+    key: string | undefined;
+    name: string;
+};
 /** The header Glow Intel sends the key in. */
 export declare const INTEL_KEY_HEADER = "x-glow-intel-key";
 /** The path Glow Intel is configured with (`<APP>_INTEL_URL`). */

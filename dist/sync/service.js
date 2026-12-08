@@ -147,6 +147,25 @@ export class SyncService {
         const { rows } = await this.#deps.db.query(`select r.*, r.id::text as id from kit.sync_runs r where r.shop_domain = $1 order by r.id`, [normaliseShop(shop)]);
         return rows.map(present);
     }
+    async #unreachable(shops) {
+        const out = new Map();
+        if (shops.length === 0)
+            return out;
+        const db = this.#deps.db;
+        const { rows: exists } = await db.query(`select to_regclass('kit.shopify_tokens')::text as t`);
+        if (!exists[0]?.t)
+            return out;
+        const { rows } = await db.query(`select shop, status from kit.shopify_tokens where shop = any($1::text[])`, [shops]);
+        const status = new Map(rows.map((r) => [r.shop, r.status]));
+        for (const shop of shops) {
+            const s = status.get(shop);
+            if (s === undefined)
+                out.set(shop, "no_token");
+            else if (s !== "active")
+                out.set(shop, s);
+        }
+        return out;
+    }
     async installedShops() {
         const s = this.#shop;
         const { rows } = await this.#deps.db.query(`select ${q(s.domain)} as domain from ${q(s.table)} where ${q(s.state)} = 'created.installed' and ${q(s.domain)} is not null order by ${q(s.id)}`);
@@ -180,12 +199,18 @@ export class SyncService {
           where x.n > $1)`, [KEEP_RUNS_PER_SHOP]);
         let queued = 0;
         let failed = 0;
-        const shops = await this.installedShops();
+        const installed = await this.installedShops();
+        const unreachableBy = await this.#unreachable(installed);
+        const reachable = installed.filter((shop) => !unreachableBy.has(shop));
+        const byReason = {};
+        for (const reason of unreachableBy.values())
+            byReason[reason] = (byReason[reason] ?? 0) + 1;
+        logger.info({ kind, installed: installed.length, unreachable: unreachableBy.size, by: byReason }, "sync: shops unreachable");
         const { rows: synced } = await db.query(`select shop_domain, array_agg(model) as models from kit.sync_models group by shop_domain`);
         const done = new Map(synced.map((r) => [r.shop_domain, r.models]));
         const spread = this.#deps.sync.spreadMs;
-        for (const [i, shop] of shops.entries()) {
-            const delayMs = shops.length > 1 ? Math.floor((i * spread) / shops.length) : 0;
+        for (const [i, shop] of reachable.entries()) {
+            const delayMs = reachable.length > 1 ? Math.floor((i * spread) / reachable.length) : 0;
             const k = done.get(shop)?.some((m) => this.#bound.has(m)) ? kind : "backfill";
             try {
                 const r = await this.queue(shop, k, { reason: k === "backfill" ? "first sync" : kind === "sweep" ? "weekly" : "nightly", delayMs });
@@ -197,7 +222,16 @@ export class SyncService {
                 logger.error({ shop, kind: k, err: { message: error.message } }, "sync: could not queue this Shop's run");
             }
         }
-        const result = { shops: shops.length, queued, healed: stale.length, abandoned: gaveUp.length, failed, trimmed: trimmed.rowCount ?? 0 };
+        const result = {
+            shops: installed.length,
+            queued,
+            healed: stale.length,
+            abandoned: gaveUp.length,
+            failed,
+            trimmed: trimmed.rowCount ?? 0,
+            unreachable: unreachableBy.size,
+            unreachableBy: byReason,
+        };
         logger.info({ kind, ...result }, "sync: nightly pass queued");
         return result;
     }

@@ -93,6 +93,42 @@ export interface PassResult {
  * install check and progress write commit together.
  */
 export declare function runPurgePass(deps: RunnerDeps, requestId: string): Promise<PassResult>;
+/** The marks one shop/redact file page takes, from performance.now(): asked for a connection, began, locked, listed, checked, deleted, saved. */
+interface FilePageMarks {
+    asked: number;
+    began: number;
+    locked: number;
+    listed: number;
+    checked: number;
+    deleted: number;
+    saved: number;
+}
+/** The fields of one file page's log line (glow-kit#78): counts and whole milliseconds, nothing that names an object. */
+export declare function filePageTimings(page: number, counts: {
+    listed: number;
+    kept: number;
+    deleted: number;
+}, t: FilePageMarks, committed: number): {
+    listed: number;
+    kept: number;
+    deleted: number;
+    page: number;
+    /** Waiting for a pool connection and BEGIN. */
+    connectMs: number;
+    /** The `for share` on the Shop row (waits while a reinstall's lifecycle transaction holds it). */
+    lockWaitMs: number;
+    listMs: number;
+    /** The query for keys another Shop's rows still name. */
+    checkMs: number;
+    deleteMs: number;
+    /** The progress write. */
+    saveMs: number;
+    commitMs: number;
+    /** From the lock granted to the commit: how long a reinstall waits behind this page at most. */
+    lockHeldMs: number;
+    /** From BEGIN (returned) to the commit: how long the page held one of the pool's connections inside its transaction. */
+    connectionHeldMs: number;
+};
 /**
  * The Shop segment of one of a record's own file keys
  * (`[public/]<model>/<shop>/<id>/<uuid>-<name>`), or null for any other key

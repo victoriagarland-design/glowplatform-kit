@@ -1,9 +1,17 @@
 export const QUOTED_VALUES = Symbol.for("glow-kit.quotedValues");
+export const DATABASE_TEXT = Symbol.for("glow-kit.databaseText");
+export function isDatabaseText(value) {
+    return !!value && typeof value === "object" && value[DATABASE_TEXT] === true;
+}
 export function carryQuotedValues(from, to) {
+    if (!to || typeof to !== "object")
+        return to;
     const values = from && typeof from === "object" ? from[QUOTED_VALUES] : undefined;
-    if (Array.isArray(values) && values.length && to && typeof to === "object") {
+    if (Array.isArray(values) && values.length) {
         Object.defineProperty(to, QUOTED_VALUES, { value: values, configurable: true });
     }
+    if (isDatabaseText(from))
+        Object.defineProperty(to, DATABASE_TEXT, { value: true, configurable: true });
     return to;
 }
 export class KitGraphQLError extends Error {

@@ -1,4 +1,5 @@
 import type { ShopifyAuth } from "../auth/service.js";
+import type { ShopStatus } from "../auth/store.js";
 import type { ConnectionsFactory } from "./engine.js";
 import type { Schema } from "./schema.js";
 import type { Runner } from "./tx.js";
@@ -19,6 +20,8 @@ export declare class ShopifyGraphqlError extends Error {
     readonly errors: unknown;
     constructor(shop: string, errors: unknown);
 }
+/** What `connections.shopify.tokenStatus` answers: the stored status, or `"no_token"`. */
+export type ShopTokenStatus = ShopStatus | "no_token";
 export interface ShopifyConnectionsOptions {
     /** #9's running service (`auth.service`; read lazily, as it exists only once the App has started). */
     service: () => ShopifyAuth;

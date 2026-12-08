@@ -36,6 +36,8 @@ export function defineApp(options) {
     if (preload !== undefined && typeof preload !== "boolean" && !(Array.isArray(preload) && preload.every((k) => typeof k === "string" && k))) {
         throw new Error("defineApp: admin.preload must be a boolean or a list of Vite manifest keys");
     }
+    if (options.seed !== undefined && typeof options.seed !== "function")
+        throw new Error("defineApp: seed must be a function: async ({ db, logger }) => { ... }");
     let webhooks = options.webhooks;
     const kitModules = [];
     if (options.gdpr !== undefined || options.webhooks !== undefined) {

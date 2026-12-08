@@ -25,6 +25,12 @@ export interface EnsureShopSubscriptionsOptions {
     environment: ShopifyConfigEnv;
     /** The App's public origin (SHOPIFY_APP_URL); needed when this environment delivers to the HTTPS door. */
     appUrl?: string;
+    /**
+     * This deployment is a Dev Environment (GLOW_DEV_ENVIRONMENT, glow-platform#726):
+     * shop-specific topics deliver to the HTTPS door at `appUrl` (its own host),
+     * whatever `environment`'s delivery says, since no Pub/Sub push reaches it.
+     */
+    devEnvironment?: boolean;
     /** List and plan only. */
     dryRun?: boolean;
     /**
@@ -119,5 +125,5 @@ export interface EnsureShopSubscriptionsResult {
  */
 export declare function isGadgetAppUri(uri: unknown): boolean;
 /** The Admin API `uri` a shop-specific subscription for this environment gets. */
-export declare function shopSubscriptionUri(resolved: ResolvedWebhooks, env: ShopifyConfigEnv, appId: string, appUrl?: string): string;
+export declare function shopSubscriptionUri(resolved: ResolvedWebhooks, env: ShopifyConfigEnv, appId: string, appUrl?: string, devEnvironment?: boolean): string;
 export declare function ensureShopSubscriptions(shop: string, options: EnsureShopSubscriptionsOptions): Promise<EnsureShopSubscriptionsResult>;

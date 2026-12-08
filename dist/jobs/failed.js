@@ -62,7 +62,11 @@ function oneLine(s) {
     return flat.length > MESSAGE_MAX ? `${flat.slice(0, MESSAGE_MAX - 1)}…` : flat;
 }
 export async function failedJobsHealth(db, schema, excluded, now, onError) {
+    const missing = { ok: null, status: FAILED_SCHEMA_MISSING, hint: "run glow-kit migrate-jobs" };
     try {
+        const table = await db.query(`select to_regclass($1)::text as t`, [`${schema}.job`]);
+        if (!table.rows[0]?.t)
+            return missing;
         const params = [];
         const filter = where(excluded, {}, params);
         params.push(new Date(now).toISOString(), FAILED_RECENT_WINDOW_HOURS);
@@ -78,7 +82,7 @@ export async function failedJobsHealth(db, schema, excluded, now, onError) {
         onError(error);
         const code = describeError(error).code;
         if (code === "42P01" || code === "3F000")
-            return { ok: null, status: FAILED_SCHEMA_MISSING, hint: "run glow-kit migrate-jobs" };
+            return missing;
         return { ok: false, error: isConnectionError(error) ? DB_UNREACHABLE : FAILED_UNREADABLE };
     }
 }

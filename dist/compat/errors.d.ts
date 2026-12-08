@@ -73,6 +73,11 @@ export declare const errors: {
      * driver's message: a connect error carries the database's address.
      */
     databaseUnavailable: (reason: string) => KitApiError;
+    /**
+     * A statement the database refused for a reason the Kit does not map (glow-kit#308). The browser gets this, never
+     * Postgres's own text, which names tables and columns and shows the query's shape; the detail goes to the log.
+     */
+    databaseFailed: () => KitApiError;
     /** A Shop's request that found the Shop's share of the database pool busy (shop-slots.ts). */
     shopBusy: (detail: string) => KitApiError;
 };
@@ -82,4 +87,11 @@ export declare const errors: {
  * (`FROM_DATABASE`, src/db/database.ts).
  */
 export declare function connectionLost(error: unknown): string | undefined;
+/**
+ * asKitError for a reply to the browser (glow-kit#308): an error whose message is the database's own text
+ * (DATABASE_TEXT: raised by the database and not mapped, directly or through the in-process api of an action)
+ * becomes the generic databaseFailed. The caller logs `error` itself, so the detail is kept. The App's own server
+ * code keeps the full text through asKitError: it is not a browser.
+ */
+export declare function asBrowserError(error: unknown): KitApiError;
 export declare function asKitError(error: unknown): KitApiError;

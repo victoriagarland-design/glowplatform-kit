@@ -215,8 +215,8 @@ export class Jobs {
             throw new TypeError("enqueue: fifoKey, unlimited and groupKey are for the Kit's own queues");
         }
         const key = actionKey(t);
-        if (conn.shop !== undefined && (conn.internal || conn.db || conn.timeoutMs !== undefined))
-            throw new TypeError("enqueue: a Shop's job is an App job written on the pool");
+        if (conn.shop !== undefined && (conn.internal || conn.timeoutMs !== undefined))
+            throw new TypeError("enqueue: a Shop's job is an App job");
         const timeoutMs = conn.shop !== undefined ? this.#timeoutOf?.(t) : (conn.timeoutMs ?? this.#handlerTimeouts.get(key) ?? (this.#handlers.has(key) ? undefined : this.#timeoutOf?.(t)));
         return planSend(t, params, options, conn.internal ? KIT_QUEUE_PREFIX : APP_QUEUE_PREFIX, timeoutMs, {
             ...(conn.unlimited ? { unlimited: true } : {}),
@@ -509,11 +509,15 @@ export class Jobs {
             throw new Error("a Shop's job runs a global action");
         return this.#shopRunner(data.shop.shopId, data.target.action, data.params ?? {});
     }
-    async shopJob(id, shopId) {
+    async shopJob(id, shopId, db = this.#db) {
         if (typeof id !== "string" || !UUID.test(id) || typeof shopId !== "string" || !shopId)
             return null;
-        const { rows } = await this.#db.query(`select state, output from ${this.schema}.job where name = $1 and id = $2 and data->'shop'->>'shopId' = $3`, [SHOP_JOB_QUEUE, id, shopId]);
+        const { rows } = await db.query(`select state, output from ${this.schema}.job where name = $1 and id = $2 and data->'shop'->>'shopId' = $3`, [SHOP_JOB_QUEUE, id, shopId]);
         return rows[0] ?? null;
+    }
+    async queuedShopJobs(shopId, limit, db = this.#db) {
+        const { rows } = await db.query(`select count(*)::int as n from (select 1 from ${this.schema}.job where name = $1 and state in ('created', 'retry') and data->'shop'->>'shopId' = $2 limit $3) waiting`, [SHOP_JOB_QUEUE, shopId, limit]);
+        return Number(rows[0]?.n ?? 0);
     }
     kick() {
         if (this.#stopped)

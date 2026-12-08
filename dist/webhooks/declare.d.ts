@@ -60,6 +60,7 @@ export declare function checkTopicBelongsToApp(resolved: Pick<ResolvedWebhooks, 
     GLOW_ENV?: string | undefined;
     GLOW_APP_ID?: string | undefined;
     K_SERVICE?: string | undefined;
+    GLOW_DEV_ENVIRONMENT?: string | undefined;
 }): void;
 export declare const WEBHOOKS_CUTOVER = "WEBHOOKS_CUTOVER";
 /**
@@ -68,6 +69,10 @@ export declare const WEBHOOKS_CUTOVER = "WEBHOOKS_CUTOVER";
  * subscription left behind after the move to Pub/Sub, or a stranger's), so
  * the door is the one this environment's subscriptions deliver to:
  *
+ *   0. A Dev Environment (GLOW_DEV_ENVIRONMENT, glow-platform#726): the HTTPS
+ *      door only, whatever GLOW_ENV and WEBHOOKS_CUTOVER say. Its machine is
+ *      off Google Cloud, so no Pub/Sub push reaches it: webhooks arrive over
+ *      HTTPS at its own host, made with its own Shopify record's secret.
  *   1. WEBHOOKS_CUTOVER=on: every door `webhooks.doors` lists, for the window
  *      in which the subscriptions move from one door to the other.
  *   2. GLOW_ENV names an environment with a delivery: that delivery's door.
@@ -81,6 +86,7 @@ export declare const WEBHOOKS_CUTOVER = "WEBHOOKS_CUTOVER";
 export declare function selectDoors(resolved: Pick<ResolvedWebhooks, "doors" | "delivery" | "declaredDelivery">, env: {
     GLOW_ENV?: string | undefined;
     WEBHOOKS_CUTOVER?: string | undefined;
+    GLOW_DEV_ENVIRONMENT?: string | undefined;
 }): {
     doors: readonly WebhookIngressDoor[];
     why: string;

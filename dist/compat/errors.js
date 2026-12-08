@@ -1,4 +1,4 @@
-import { carryQuotedValues, QUOTED_VALUES } from "./client/errors.js";
+import { carryQuotedValues, DATABASE_TEXT, isDatabaseText, QUOTED_VALUES } from "./client/errors.js";
 import { isFromDatabase, PoolAcquisitionError } from "../db/database.js";
 export class KitApiError extends Error {
     status;
@@ -225,6 +225,7 @@ export const errors = {
         errors: [wire(`GGT_SERVICE_UNAVAILABLE: The database connection was lost (${reason}); try again shortly.`, 503, "GGT_SERVICE_UNAVAILABLE")],
         kind: "operation",
     }),
+    databaseFailed: () => new KitApiError(500, { errors: [wire("GGT_UNKNOWN: The database could not complete this request.", 500, "GGT_UNKNOWN")], kind: "operation" }),
     shopBusy: (detail) => new KitApiError(429, { errors: [wire(`GGT_TOO_MANY_REQUESTS: Too many requests at once: ${detail}`, 429, "GGT_TOO_MANY_REQUESTS")], kind: "operation" }),
 };
 function duration(ms) {
@@ -248,10 +249,17 @@ export function connectionLost(error) {
         return "connection closed";
     return undefined;
 }
+export function asBrowserError(error) {
+    const e = asKitError(error);
+    return isDatabaseText(e) ? errors.databaseFailed() : e;
+}
 export function asKitError(error) {
     if (error instanceof KitApiError)
         return error;
-    return carryQuotedValues(error, toKitError(error));
+    const e = carryQuotedValues(error, toKitError(error));
+    if (isFromDatabase(error) && e.status >= 500 && !connectionLost(error))
+        Object.defineProperty(e, DATABASE_TEXT, { value: true, configurable: true });
+    return e;
 }
 function toKitError(error) {
     const e = error;

@@ -48,7 +48,7 @@ export async function createCompat(options, deps) {
 }
 export { mountRpc } from "./rpc.js";
 export { shopifyConnections, shopLookup, ShopifyGraphqlError } from "./shopify.js";
-export { JOB_POLL_MS, parseEnqueue } from "./rpc.js";
+export { JOB_POLL_MS, parseEnqueue, SHOP_QUEUED_JOBS_MAX } from "./rpc.js";
 export { Engine, connectionsStub, normaliseParams, SHOP_ROLE, DEFAULT_ACTION_TIMEOUT_MS } from "./engine.js";
 export { createBackendApi, inProcessTransport } from "./api.js";
 export { Runner, MAX_TRANSACTION_MS } from "./tx.js";

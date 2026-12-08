@@ -75,7 +75,7 @@ export function mountWatcherScript(release, rootSelector = DEFAULT_ROOT_SELECTOR
         mounted: MOUNT_ATTRIBUTE,
         failed: MOUNT_FAILED_ATTRIBUTE,
     };
-    return `(${glowMountWatcher.toString()})(${scriptJson(config)});`;
+    return `(function(__name){return (${glowMountWatcher.toString()});})(function(f){return f;})(${scriptJson(config)});`;
 }
 export function injectMountMarker(html, opts) {
     const signal = opts.mountSignal ?? "auto";

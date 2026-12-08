@@ -1,6 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readInstallState } from "../gdpr/state.js";
-export const INTEL_KEY_ENV = "GLOW_INTEL_API_KEY";
+export const INTEL_KEY_ENV = "INTEL_API_KEY";
+export const INTEL_KEY_ENV_OLD = "GLOW_INTEL_API_KEY";
+export function intelKey(env) {
+    const key = env[INTEL_KEY_ENV]?.trim();
+    if (key)
+        return { key, name: INTEL_KEY_ENV };
+    const old = env[INTEL_KEY_ENV_OLD]?.trim();
+    return old ? { key: old, name: INTEL_KEY_ENV_OLD } : { key: undefined, name: INTEL_KEY_ENV };
+}
 export const INTEL_KEY_HEADER = "x-glow-intel-key";
 export const INTEL_EXPORT_PATH = "/intel-export";
 export const INTEL_PAGE_SIZE = 250;
@@ -83,11 +91,14 @@ export function intelExportModule(options) {
             const select = { id: true, myshopifyDomain: true, state: true };
             for (const f of present)
                 select[f] = true;
-            if ((kit.env[INTEL_KEY_ENV]?.trim().length ?? 0) < INTEL_KEY_MIN_LENGTH)
-                logger.warn(`intelExport requires ${INTEL_KEY_ENV} with at least ${INTEL_KEY_MIN_LENGTH} characters: GET ${INTEL_EXPORT_PATH} answers 404 until configured`);
+            const configured = intelKey(kit.env);
+            if ((configured.key?.length ?? 0) < INTEL_KEY_MIN_LENGTH)
+                logger.warn(`intelExport requires ${configured.name} with at least ${INTEL_KEY_MIN_LENGTH} characters: GET ${INTEL_EXPORT_PATH} answers 404 until configured`);
+            if (configured.name === INTEL_KEY_ENV_OLD)
+                logger.warn(`intelExport reads its key from ${INTEL_KEY_ENV_OLD}, which is deprecated: set ${INTEL_KEY_ENV} instead (the Platform reserves the GLOW_ prefix; a later minor stops reading the old name)`);
             const shopModel = () => kit.api.internal.shopifyShop;
             kit.fastify.get(INTEL_EXPORT_PATH, async (request, reply) => {
-                const key = kit.env[INTEL_KEY_ENV]?.trim();
+                const { key } = intelKey(kit.env);
                 if (!key || key.length < INTEL_KEY_MIN_LENGTH)
                     return reply.callNotFound();
                 reply.header("Cache-Control", "private, no-store");

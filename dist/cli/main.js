@@ -24,6 +24,7 @@ import { handoverCommand } from "./handover.js";
 import { compareCommand } from "./compare.js";
 import { redeliverCommand } from "./redeliver.js";
 import { jobsCommand } from "./jobs.js";
+import { runSeed, SeedRefusedError, seedTarget } from "../seed/run.js";
 const USAGE = `usage:
   glow-kit start [app-module]        start the App (GLOW_ADAPTER=local|gcp, PORT, DATABASE_URL, GLOW_RELEASE, JOBS_MODE)
   glow-kit worker [app-module]       run the App's jobs with no HTTP server (a Cloud Run worker pool)
@@ -32,6 +33,9 @@ const USAGE = `usage:
                                      dependencies) into <dir>/server.mjs (default .glow-kit/), with a build record; start and worker then
                                      run the bundle while it is fresh, and from source otherwise (README, "Bundled start")
   glow-kit migrate-jobs [app-module] install or upgrade the jobs schema; run as the schema owner (DB_ROLE=a_<id>_rw)
+  glow-kit seed [app-module]        run the App's defineApp({ seed }) hook in one transaction, only in a Dev Environment
+                                     (GLOW_DEV_ENVIRONMENT); prints one JSON line: {"seed":"ran"} or {"seed":"none"} (exit 0),
+                                     {"seed":"failed"} (exit 1), {"seed":"refused"} (exit 3, not a Dev Environment)
   glow-kit jobs failed [--queue <name>] [--id <id>[,<id>]] [--limit <n>] [app-module]
                                      list the jobs that ran out of retries (the Kit's webhook jobs excepted: they dead-letter their
                                      inbox row), oldest failure first: id, queue, action, failed at, attempts, error. Tab-separated
@@ -124,6 +128,8 @@ export async function main(argv) {
                 await db.end();
             }
         }
+        case "seed":
+            return seedCommand(argv.slice(1));
         case "jobs":
             return jobsCommand(argv.slice(1));
         case "webhooks":
@@ -166,6 +172,74 @@ export async function main(argv) {
             process.stderr.write(`unknown command ${JSON.stringify(command)}\n${USAGE}\n`);
             return 2;
     }
+}
+async function seedCommand(args) {
+    if (args.length > 1 || args[0]?.startsWith("-")) {
+        process.stderr.write(`seed: usage:\n  glow-kit seed [app-module]\n`);
+        return 2;
+    }
+    const say = (line) => process.stdout.write(JSON.stringify(line) + "\n");
+    const env = oneOffEnv(process.env);
+    let devEnvironment;
+    try {
+        devEnvironment = seedTarget(env);
+    }
+    catch (error) {
+        if (error instanceof SeedRefusedError) {
+            process.stderr.write(`seed: ${error.message}\n`);
+            say({ seed: "refused" });
+            return 3;
+        }
+        return seedFailed("seed: could not read the environment", error, say);
+    }
+    let app;
+    try {
+        app = await loadAppModule(args[0]);
+    }
+    catch (error) {
+        return seedFailed("seed: could not load the App module", error, say);
+    }
+    if (!app.seed) {
+        say({ seed: "none" });
+        return 0;
+    }
+    let db;
+    let failure;
+    try {
+        const adapter = pickAdapter(env.GLOW_ADAPTER);
+        const ctx = { appId: app.id, release: releaseOf(env), env };
+        const logger = redactLogger(adapter.createLogger(ctx));
+        try {
+            db = await createDatabase(adapter, ctx, logger);
+        }
+        catch (error) {
+            failure = { what: "seed: could not open the App's database", error };
+        }
+        if (db) {
+            try {
+                await runSeed({ app, db, logger, devEnvironment });
+            }
+            catch (error) {
+                failure = { what: "seed: the seed hook failed, and nothing it wrote was kept", error };
+            }
+        }
+    }
+    catch (error) {
+        failure = { what: "seed: could not start the adapter", error };
+    }
+    finally {
+        await db?.end().catch(() => { });
+    }
+    if (failure)
+        return seedFailed(failure.what, failure.error, say);
+    say({ seed: "ran" });
+    return 0;
+}
+function seedFailed(what, error, say) {
+    const message = error instanceof Error ? error.message : String(error ?? "no error object");
+    process.stderr.write(`${what}: ${message}\n`);
+    say({ seed: "failed" });
+    return 1;
 }
 async function filesCommand(args) {
     const usage = `files: usage:\n  glow-kit files sweep [--apply] [--min-age-hours <n>] [app-module]\n`;

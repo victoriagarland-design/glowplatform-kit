@@ -106,9 +106,9 @@ export declare function createCompat(options: CompatOptions, deps: {
 }): Promise<Compat>;
 export { mountRpc } from "./rpc.js";
 export { shopifyConnections, shopLookup, ShopifyGraphqlError } from "./shopify.js";
-export type { ShopLookup, ShopifyClient, ShopifyConnectionsOptions } from "./shopify.js";
+export type { ShopLookup, ShopifyClient, ShopifyConnectionsOptions, ShopTokenStatus } from "./shopify.js";
 export type { RpcPreHandler, RpcJobs } from "./rpc.js";
-export { JOB_POLL_MS, parseEnqueue } from "./rpc.js";
+export { JOB_POLL_MS, parseEnqueue, SHOP_QUEUED_JOBS_MAX } from "./rpc.js";
 export { Engine, connectionsStub, normaliseParams, SHOP_ROLE, DEFAULT_ACTION_TIMEOUT_MS } from "./engine.js";
 export type { ConnectionsFactory, SyncHook, EngineOptions } from "./engine.js";
 export { createBackendApi, inProcessTransport } from "./api.js";

@@ -8,6 +8,8 @@ import { type JobData } from "./enqueue.js";
 import { type FailedJob, type FailedQuery } from "./failed.js";
 import { Scheduler, type ScheduleFiring } from "./scheduler.js";
 import { type EnqueueOptions, type EnqueueResult, type EnqueueTarget, type JobHandler, type JobsMode, type JobsOptions, type KitEnqueueConnection, type ScheduleEntry, type ShopJobRow, type ShopJobRunner } from "./types.js";
+/** A pool or transaction to read a Shop's jobs through (EnqueueConnection.db's shape). */
+type RowsDb = NonNullable<KitEnqueueConnection["db"]>;
 export declare const JOBS_ENV: {
     readonly JOBS_MODE: "inprocess (default) | worker | tick | none. `glow-kit worker` always runs as worker.";
     readonly JOBS_CONCURRENCY: "Jobs one process runs at once (default DB_POOL_MAX − 2 in inprocess and tick, DB_POOL_MAX − 1 in worker; above that, set or defaulted, the process refuses to start).";
@@ -133,7 +135,13 @@ export declare class Jobs {
      * Shop's. The three are one answer, so a Shop can never tell another Shop's
      * job from one that does not exist.
      */
-    shopJob(id: string, shopId: string): Promise<ShopJobRow | null>;
+    shopJob(id: string, shopId: string, db?: RowsDb): Promise<ShopJobRow | null>;
+    /**
+     * How many of the Shop's browser jobs are waiting to run (queued or waiting to retry), counted up to `limit`:
+     * /_kit/rpc refuses an enqueue past its cap (glow-kit#308). Read through `db` (compat's Runner, in the transaction
+     * that holds the Shop's enqueue lock).
+     */
+    queuedShopJobs(shopId: string, limit: number, db?: RowsDb): Promise<number>;
     /**
      * Start due jobs now, without waiting for the loop or the next tick. A
      * browser enqueue calls it after writing its job, and `jobResult` calls it
@@ -192,3 +200,4 @@ export declare class Jobs {
     stop(graceMs?: number): Promise<void>;
 }
 export declare function schedulesOffFromEnv(env: Env): boolean;
+export {};

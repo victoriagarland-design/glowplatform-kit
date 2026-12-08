@@ -1,3 +1,4 @@
+import { devEnvironmentOf } from "../config/env.js";
 import { isTopic } from "./headers.js";
 import { HTTPS_PATH } from "./paths.js";
 import { DEFAULT_HANDLER_TIMEOUT_MS } from "./store.js";
@@ -95,6 +96,8 @@ export function platformAppIdOf(env) {
     return m ? m[1] : null;
 }
 export function checkTopicBelongsToApp(resolved, env) {
+    if (devEnvironmentOf(env))
+        return;
     const id = platformAppIdOf(env);
     const glowEnv = env.GLOW_ENV?.trim();
     const own = id && glowEnv ? resolved.delivery.get(glowEnv) : undefined;
@@ -179,6 +182,13 @@ export function selectDoors(resolved, env) {
     const cutover = env.WEBHOOKS_CUTOVER?.trim().toLowerCase() || "off";
     if (cutover !== "on" && cutover !== "off")
         throw new Error(`${WEBHOOKS_CUTOVER}=${JSON.stringify(env.WEBHOOKS_CUTOVER)} must be on or off`);
+    const devEnvironment = devEnvironmentOf(env);
+    if (devEnvironment) {
+        if (!resolved.doors.includes("https")) {
+            throw new Error(`webhooks: this is Dev Environment ${devEnvironment}, which takes webhooks only over HTTPS at its own host, but webhooks.doors does not list "https"; add it`);
+        }
+        return { doors: ["https"], why: `Dev Environment ${devEnvironment} takes webhooks over HTTPS at its own host` };
+    }
     if (resolved.doors.length < 2)
         return { doors: resolved.doors, why: "the only door webhooks.doors lists" };
     if (cutover === "on")

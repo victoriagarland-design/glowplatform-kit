@@ -146,26 +146,39 @@ export async function runPurgePass(deps, requestId) {
                 const store = deps.files();
                 let cursor = null;
                 let n = 0;
+                let pageNo = 0;
                 for (;;) {
                     if (Date.now() - started >= settings.passMs)
                         return await handOver();
+                    const t = { asked: performance.now(), began: 0, locked: 0, listed: 0, checked: 0, deleted: 0, saved: 0 };
+                    const counts = { listed: 0, kept: 0, deleted: 0 };
                     await db.transaction(async (tx) => {
+                        t.began = performance.now();
                         await lockShop(tx);
+                        t.locked = performance.now();
                         const page = await store.list(step.prefix, { limit: Math.min(1000, settings.batchSize), ...(cursor ? { cursor } : {}) });
+                        t.listed = performance.now();
                         const live = await namedElsewhere(tx, plan, shopId, req.shop_domain, page.files.map((f) => f.key));
+                        t.checked = performance.now();
                         if (live.size)
                             logger.warn({ prefix: step.prefix, kept: [...live.values()] }, "gdpr: shop/redact kept files under the Shop's prefix that a row of another Shop names (glow-kit gdpr stray-files lists them as moved)");
                         const keys = page.files.map((f) => f.key).filter((k) => !live.has(k));
                         for (let i = 0; i < keys.length; i += FILE_DELETE_CONCURRENCY)
                             await Promise.all(keys.slice(i, i + FILE_DELETE_CONCURRENCY).map((k) => store.delete(k)));
+                        t.deleted = performance.now();
                         n += keys.length;
+                        counts.listed = page.files.length;
+                        counts.kept = live.size;
+                        counts.deleted = keys.length;
                         if (keys.length)
                             progress.files[step.prefix] = (progress.files[step.prefix] ?? 0) + keys.length;
                         cursor = page.cursor;
                         if (!cursor)
                             done.add(step.key);
                         await save(tx, { files: keys.length });
+                        t.saved = performance.now();
                     });
+                    logger.info({ filePage: filePageTimings(++pageNo, counts, t, performance.now()) }, "gdpr: shop/redact file page");
                     if (!cursor)
                         break;
                 }
@@ -289,6 +302,22 @@ export async function runPurgePass(deps, requestId) {
     }
 }
 const FILE_DELETE_CONCURRENCY = 16;
+export function filePageTimings(page, counts, t, committed) {
+    const ms = (a, b) => Math.max(0, Math.round(b - a));
+    return {
+        page,
+        ...counts,
+        connectMs: ms(t.asked, t.began),
+        lockWaitMs: ms(t.began, t.locked),
+        listMs: ms(t.locked, t.listed),
+        checkMs: ms(t.listed, t.checked),
+        deleteMs: ms(t.checked, t.deleted),
+        saveMs: ms(t.deleted, t.saved),
+        commitMs: ms(t.saved, committed),
+        lockHeldMs: ms(t.locked, committed),
+        connectionHeldMs: ms(t.began, committed),
+    };
+}
 async function unclearedHoldingData(tx, root, shopId) {
     if (!root.uncleared.length)
         return [];

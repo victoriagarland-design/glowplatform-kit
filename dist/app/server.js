@@ -19,7 +19,8 @@ import { genericServerErrorHandler, isServerFault, RedactingLogController, redac
 import { capture, flushReports, initReporting, reportingOn, reportingStatus, reportsPending, withReportContext } from "../report/reporter.js";
 import { createCompat, DEFAULT_ACTION_TIMEOUT_MS, inProcessTransport, mountRpc } from "../compat/index.js";
 import { shopDomainIndexCheck } from "../compat/shop-domain-index.js";
-import { clientErrorOf } from "../compat/client/errors.js";
+import { clientErrorOf, isDatabaseText } from "../compat/client/errors.js";
+import { errors as kitErrors } from "../compat/errors.js";
 import { installStateAdmit, shopJobGate } from "../lifecycle/admit.js";
 import { lifecycleModule } from "../lifecycle/module.js";
 import { ShopLifecycle } from "../lifecycle/service.js";
@@ -45,8 +46,10 @@ export function assertPushCredentials(app, host, env, jobsMode) {
 }
 function rpcJobs(jobs) {
     return {
-        enqueue: (shopId, action, params, options) => jobs.enqueue({ kind: "global", action }, params, options, { shop: { shopId } }),
-        read: (shopId, id) => jobs.shopJob(id, shopId),
+        prepare: (shopId, action) => jobs.prepare({ kind: "global", action }, {}, { shop: { shopId } }),
+        enqueue: (shopId, action, params, options, db) => jobs.enqueue({ kind: "global", action }, params, options, { shop: { shopId }, db }),
+        queued: (shopId, limit, db) => jobs.queuedShopJobs(shopId, limit, db),
+        read: (shopId, id, db) => jobs.shopJob(id, shopId, db),
         kick: () => jobs.kick(),
     };
 }
@@ -146,7 +149,9 @@ export async function buildServer(app, host, env, opts = {}) {
                     }
                 }
                 const res = await inProcessTransport(engine, { kind: "shop", shopId }).send({ op: "globalAction", action, params });
-                return res.ok ? { ok: true, body: res.body } : { ok: false, status: res.status, body: res.body, error: clientErrorOf(res.body) };
+                if (res.ok)
+                    return { ok: true, body: res.body };
+                return { ok: false, status: res.status, body: isDatabaseText(res.body) ? kitErrors.databaseFailed().body : res.body, error: clientErrorOf(res.body) };
             });
         }
         catch (error) {

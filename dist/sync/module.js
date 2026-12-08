@@ -1,3 +1,4 @@
+import { devEnvironmentOf } from "../config/env.js";
 import { TenancyError } from "../tenancy/index.js";
 import { resolveWebhooks } from "../webhooks/declare.js";
 import { DEFAULT_HANDLER_TIMEOUT_MS, Inbox } from "../webhooks/store.js";
@@ -73,11 +74,14 @@ export function syncModule(opts) {
                 if (!subs)
                     return;
                 const shop = normaliseShop(String(params.shop));
+                const devEnvironment = devEnvironmentOf(kit.env) !== undefined;
+                const appUrl = devEnvironment ? kit.env.SHOPIFY_APP_URL?.trim() : subs.appUrl;
                 const result = await ensureShopSubscriptions(shop, {
                     auth: opts.auth(),
                     app: { id: kit.app.id, webhooks: opts.webhooks },
                     environment: subs.environment,
-                    ...(subs.appUrl ? { appUrl: subs.appUrl } : {}),
+                    ...(appUrl ? { appUrl } : {}),
+                    ...(devEnvironment ? { devEnvironment: true } : {}),
                     ...(subs.configDeployed ? { configDeployed: true } : {}),
                 });
                 if (result.doubled.length) {

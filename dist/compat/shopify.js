@@ -103,6 +103,11 @@ export function shopifyConnections(options) {
                         throw new Error(`connections.shopify: no shopifyShop with myshopifyDomain ${domain}`);
                     return clientForDomain(await domainOrThrow(id));
                 },
+                async tokenStatus(shopId) {
+                    ownOnly(String(shopId), `tokenStatus(${shopId})`);
+                    const info = await options.service().info(await domainOrThrow(String(shopId)));
+                    return info ? info.status : "no_token";
+                },
                 async accessToken() {
                     return currentShopId === undefined ? undefined : options.service().getAccessToken(await domainOrThrow(currentShopId));
                 },

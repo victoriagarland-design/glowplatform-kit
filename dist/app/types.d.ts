@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest, RouteGenericInterface, RouteShorthandOptions } from "fastify";
 import type { Logger } from "pino";
-import type { Database } from "../db/database.js";
+import type { Database, Queryable } from "../db/database.js";
 import type { FileStore } from "../files/index.js";
 import type { HealthCheck, HealthRegistry } from "../health/registry.js";
 import type { Env, RequestHeaders, ServiceAuthResult, ServiceCaller } from "../host/types.js";
@@ -139,12 +139,30 @@ export interface AppOptions {
     billing?: BillingOptions;
     /**
      * The keyed GET /intel-export Glow Intel pulls (#45). Off unless declared here
-     * and GLOW_INTEL_API_KEY is set (no key: the route answers 404). `{}` turns
+     * and INTEL_API_KEY (or the deprecated GLOW_INTEL_API_KEY) is set (no key: the route answers 404). `{}` turns
      * it on with the Kit's own fields; `featureUsage` adds the App's numbers.
      * Needs `compat` with a shopifyShop model. See src/intel-export.
      */
     intelExport?: IntelExportOptions;
+    /**
+     * Seed a Dev Environment's database (glow-platform#726): the Platform runs
+     * `glow-kit seed` after the App's migrations when it creates the environment
+     * and on `glow env reset`. The hook runs once per database, in one
+     * transaction with the Kit's record that it ran, so a failed seed leaves
+     * nothing behind and the next run tries again. It never runs outside a Dev
+     * Environment (GLOW_DEV_ENVIRONMENT), so it never sees production's data.
+     */
+    seed?: SeedHook;
 }
+/** What `defineApp({ seed })` gets: the App's database, as one transaction, and a logger. */
+export interface SeedContext {
+    /** The seed's transaction on the App's database: everything it writes commits together, or not at all. */
+    readonly db: Queryable;
+    readonly logger: Logger;
+    /** The Dev Environment's id (GLOW_DEV_ENVIRONMENT). */
+    readonly devEnvironment: string;
+}
+export type SeedHook = (ctx: SeedContext) => void | Promise<void>;
 export interface AppDefinition extends Readonly<Omit<AppOptions, "root">> {
     readonly kind: "glow-kit-app";
     readonly root: string;
